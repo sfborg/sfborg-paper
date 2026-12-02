@@ -4,8 +4,7 @@
 #import "gndb-figure.typ": gndb-figure
 
 #show: article.with(
-  title: "SFBorg: a frictionless biodiversity data
-  exchange.",
+  title: "SFBorg: a SQLite-based biodiversity data exchange ecosystem",
   authors: (
     "Dmitry Mozzherin": author-meta("AFF1", email: "mozzheri@illinois.edu"),
     "Geoffrey Ower": author-meta("AFF1"),
@@ -13,29 +12,32 @@
   affiliations: ("AFF1": "University of Illinois, Champaign, USA"),
 
   abstract: [ *Background:* Sharing biodiversity datasets across projects and
-  organisations depends on common exchange formats e.g., Darwin Core Archive
+  organizations depends on common exchange formats e.g., Darwin Core Archive
   (DwCA) or the Catalogue of Life Data Package (ColDP). These formats bundle
   multiple CSV, JSON, or XML files into a single compressed archive. While
   widely adopted, this approach has a fundamental limitation: the data is
-  effectively inert until a recipient imports it into a database. Generatation
-  of a dataset's archive is error-prone and introduced inconsistencies might
-  create significant problems on the receiving end. Also, there is no standard
-  mechanism to detect what has changed between two successive releases of the
-  same dataset.
+  not easily usable without first being imported into an application, and with
+  no data integrity enforcement, import errors are silent. The resulting data
+  corruption creates significant problems for every downsteam receipient,
+  requiring each to handle data validation and error correction. Also, there
+  is no standard mechanism to detect what has changed between two successive
+  releases of the same dataset.
 
     *New information:* We introduce SFBorg, a SQLite-based ecosystem for
-  biodiversity datasets exchange centred on the Species File Group Archive
-  (SFGA) schema. An SFGA single file is a self-contained SQLite database,
+  biodiversity dataset exchange centered on the Species File Group Archive
+  (SFGA) schema. An SFGA is a self-contained SQLite database in a single file,
   allowing recipients to query and modify data immediately using standard SQL
-  tools — no import step required. The ecosystem includes: `sf`, a universal
+  tools — no import step required. Applications can also directly use SFGA as
+  a database backend. The ecosystem includes: `sf`, a universal
   converter between DwCA, ColDP, and other formats, which also computes data
-  diffs between two SFGA archives to identify added, modified, or removed taxa,
-  names, and synonyms; `harvester`, for ingesting non-standard or legacy
-  sources; and `gndb`, which loads SFGA archives directly into the GNverifier
-  PostgreSQL database. Shared functionality is centralised in the `sflib`
-  library, reducing duplication and lowering the cost of adding new tools.
-  SFBorg is currently in production use across Species File Group projects. All
-  code is open source and available on GitHub under the MIT licence. #v(1em) ],
+  diffs between two SFGA archives to identify added, modified, or removed
+  scientific names; `harvester`, for ingesting non-standard or legacy
+  sources; `gndb`, which loads SFGA archives directly into the GNverifier
+  PostgreSQL database; `hive`, an SFGA viewer and editor. Shared functionality
+  is centralized in the `sflib` library, reducing duplication and lowering the
+  cost of adding new tools. SFBorg is currently in production use across Species
+  File Group projects. All code is open source and available on GitHub under
+  the MIT license. #v(1em) ],
   keywords: (
     "biodiversity informatics",
     "checklist",
@@ -53,7 +55,7 @@
 
 Biodiversity projects routinely manage thousands, millions, or even billions of
 records. The resulting datasets are commonly shared with researchers,
-organisations such as the Global Biodiversity Information Facility (GBIF) @gbif
+organizations such as the Global Biodiversity Information Facility (GBIF) @gbif
 and the Integrated Taxonomic Information System (ITIS) @itis, checklist
 aggregators such as the Catalogue of Life (CoL) @col and Global Names
 @globalnames-web, and nomenclatural authorities such as the International Plant
@@ -63,14 +65,14 @@ Standards developed under the auspices of Biodiversity Information Standards
 (TDWG) @tdwg greatly simplify data exchange. Darwin Core Archive (DwCA) is the
 workhorse format for supplying GBIF with checklist and occurrence data; openly
 published DwCA archives allow anyone to ingest these datasets for a wide
-variety of purposes. The Catalogue of Life Data Package (CoLDP) standard
+variety of purposes. The Catalogue of Life Data Package (ColDP) standard
 @coldp, developed jointly by CoL and GBIF, enables taxonomists to contribute
 their systematics work to CoL, helping to build a comprehensive list of all
 known species on Earth.
 
 Despite the advantages these standards offer, they are not without limitations.
 A shared dataset is typically a compressed archive containing a collection of
-XML, JSON, and CSV files. Such archives are effectively 'inert': their contents
+XML, JSON, and CSV files. Such archives are effectively "inert": their contents
 cannot be queried or modified until they are imported into a database. The
 creation of exchange archives is also error-prone. Providers must ensure that
 all field names are correct, that every row contains the right number of items,
@@ -95,29 +97,29 @@ scales to terabytes, covering the vast majority of biodiversity datasets in
 practice. It is supported by well-maintained libraries in every major
 programming language, and it is pre-installed on virtually all modern computers
 and mobile devices. A dataset delivered as a SQLite file is immediately
-'active': recipients can query and modify it directly, without any import step.
+"active": recipients can query and modify it directly, without any import step.
 A stable, schema-defined archive also enables a wide variety of applications to
 use it directly as their database backend, and applications written in
 different programming languages can interoperate through their respective
-SQLite bindings. Because the schema defines all fields and controlled
-vocabularies in advance, the risk of structural inconsistencies is
-substantially reduced.
+SQLite bindings. Because the schema is built on the foundation of existing 
+standards, all fields and controlled vocabularies are defined, which reduces
+the risk of semantic and structural inconsistencies.
 
 Species File Group (SFG) of the Illinois Natural History Survey at the
 University of Illinois participates in three major biodiversity informatics
-projects: TaxonWorks @taxonworks, a taxonomic workbench; the Catalogue of Life
-@col, a builder of a comprehensive checklist of all known species; and Global
-Names Architecture @globalnames-web, a suite of tools for scientific names.
-
-We developed the SFBorg project to consolidate datasets from diverse sources
-and to streamline data exchange among SFG projects. Rather than the
-conventional XML, JSON, or CSV formats, SFBorg defines its exchange standard
-as an SQLite schema. This design allows datasets to be explored and modified
-via SQL without any prior import step, and supports a growing ecosystem of
-applications that use SFGA archives directly as their database backend. The
-SFBorg project comprises the SFGA SQLite schema, the `sflib` shared library
-that encapsulates the functionality required to convert archives to and from
-SFGA, and several applications that use an SFGA file as their primary database.
+projects: TaxonWorks @taxonworks, a taxonomic workbench and virtual research
+environment; the Catalogue of Life @col, an aggregator aiming to build a
+comprehensive checklist of all known species; and Global Names Architecture
+@globalnames-web, a suite of tools for scientific names. We developed the
+SFBorg project to consolidate standardizing datasets from diverse sources
+and to streamline data exchange among SFG projects. Rather than the conventional
+XML, JSON, or CSV formats, SFBorg defines its exchange standard as an SQLite schema.
+This design allows datasets to be explored and modified via SQL without any prior
+import step, and supports a growing ecosystem of applications that use SFGA archives
+directly as their database backend. The SFBorg project comprises the SFGA SQLite
+schema, the `sflib` shared library that encapsulates the functionality required
+to convert archives to and from SFGA, and several applications that use an SFGA
+file as their primary database.
 
 In this paper we describe the SFBorg project and its components: the SFGA
 schema and its suite of SFGA-powered applications.
@@ -134,57 +136,58 @@ answer to the limitations of inert archive formats: recipients can inspect,
 filter, and transform a dataset the moment they receive it, without any
 import pipeline.
 
-The ecosystem around SFGA currently consists of four applications. The `sf`
-tool is a universal converter: it reads biodiversity data from DwCA, CoLDP, CSV
-files where fields are names according to DwCA or CoLDP terms, or simply from
-lists of scientific names, normalises them into SFGA, and can re-export SFGA
-files as all these formats. `sf` also computes semantic diffs between two SFGA
-versions of data, identifying added, modified, and removed taxa, names, and
-synonyms. The `harvester` tool handles sources that cannot be processed
+The ecosystem around SFGA currently consists of four applications: 1) The `sf`
+tool is a universal converter: it reads biodiversity data from DwCA, ColDP, CSV
+files where fields are defined according to DwCA or ColDP terms, or simply from
+lists of scientific names, normalizes them into SFGA, and can re-export SFGA
+files as all these formats. `sf` also computes diffs between two SFGA
+versions of data, identifying added, modified, and removed scientific names.
+2) The `harvester` tool handles sources that cannot be processed
 generically by `sf` — non-standard or legacy datasets that require bespoke
-parsing and normalisation logic. The `gndb` tool loads an SFGA archive directly
+parsing and normalization logic. 3) The `gndb` tool loads an SFGA archive directly
 into the PostgreSQL database schema used by GNverifier, completing the pipeline
-at the downstream end. All four tools are built on `sflib`, a shared Go library
-that encapsulates core SFGA functionality and prevents duplication of
-conversion, diff, and normalisation logic across the ecosystem. The overall
-data flow is: _ingest_ (sf / harvester) → _normalise_ to SFGA → _diff_ (sf) →
+at the downstream end. 4) The `hive` tool is a simple taxonomic editor that uses
+SFGA as a backend database. All four tools are built on `sflib`, a shared Go
+library that encapsulates core SFGA functionality and prevents duplication of
+conversion, diff, and normalization logic across the ecosystem. The overall
+data flow is: _ingest_ (sf / harvester) → _normalize_ to SFGA → _diff_ (sf) →
 _export or load_ (sf / gndb).
 
-SFBorg is in active production use, though the SFGA schema is still maturing
-and may undergo significant revision if limitations are encountered. The
-Catalogue of Life uses `sf` and `harvester` to generate CoLDP archives for
-their incorporation into the CoL global checklist. Global Names relies on
-`gndb` as its sole mechanism for updating the taxonomic data in its GNverifier
-PostgreSQL database. A third production workflow is under active development:
-`sf` is being extended to convert flat taxonomic classifications — datasets
-that list taxa without explicit identifiers or parent–child relationships —
-into a proper Parent/Child hierarchy with generated identifiers. This
-capability is intended to support the migration of taxonomist-curated datasets
-into TaxonWorks, lowering the barrier for working taxonomists to contribute
-their data to a managed workbench.
+SFBorg is in active production use. Over 10% of Catalogue of Life datasets are 
+produced using `harvester` to convert the data and  `sf` to generate ColDP
+archives after which they are assembled into the CoL global checklist.
+Global Names relies on `gndb` as its sole mechanism for updating the taxonomic
+data in its GNverifier PostgreSQL database. A third production workflow is under
+active development: `sf` is being extended to convert flat taxonomic
+classifications — datasets that list taxa without explicit identifiers or
+parent–child relationships — into a proper parent/child hierarchy with generated
+identifiers. This capability is intended to support the migration of
+taxonomist-curated datasets into TaxonWorks, lowering the barrier for taxonomists
+to curate their data in a virtual research environment. Although the SFGA schema
+is still maturing and may undergo significant revision if limitations are
+encountered, it uses semantic versioning with migrations to upgrade archives
+with an older versions of SFGA to the latest version. 
 
-SFBorg was created by the Species File Group (SFG) at the Illinois Natural
-History Survey, University of Illinois at Urbana-Champaign, to serve the
+SFBorg was created by the Species File Group (SFG) to serve the
 data-exchange needs of its three main projects: TaxonWorks, Catalogue of Life,
 and Global Names. All components of the ecosystem are released under the MIT
-licence and hosted on GitHub; contributions from the broader
-community are welcome.
+license and hosted on GitHub; contributions from the broader community are
+welcome.
 
 Looking ahead, the SFBorg team sees SFGA not merely as a pipeline format but
-as a stable platform for a broader class of tools — analogous to the role that
-stable document formats play in enabling diverse editors, viewers, and
-collaboration workflows. A normalised, SQL-queryable schema for biodiversity
+as a stable platform for a broader class of applications — analogous to the role
+that stable document formats play in enabling diverse editors, viewers, and
+collaboration workflows. A normalized, SQL-queryable schema for biodiversity
 data could support a universal taxonomic editor, where any SFGA-aware
-application can open any checklist file without server setup; a web-based
+application can open any checklist file without a server setup; a web-based
 viewer that makes a taxonomist's life work publicly accessible the moment data
 are converted; diff-based peer review, where reviewers annotate semantic
 changes between two SFGA versions much as tracked changes work in a word
 processor; offline field tools that carry a working checklist on a tablet and
-synchronise changes back via the existing diff mechanism; direct data
-publication as citable packages on repositories such as Zenodo or Dryad; and
+synchronize changes back via the existing diff mechanism; direct data
+publication as citable packages in repositories such as Zenodo or Dryad; and
 AI-assisted workflows, where the SQL interface allows natural-language queries
-over a checklist without custom integration. These directions are under active
-discussion within the Species File Group.
+over a checklist without custom integration.
 
 
 = Web Location (URIs)
@@ -218,7 +221,7 @@ discussion within the Species File Group.
     [*Interface*], [Command-line interface (all tools); Go library (sflib)],
     [*Standards*], [Darwin Core, Catalogue of Life Data Package],
     [*Operating system*], [Linux, macOS, Windows (cross-platform via Go)],
-    [*Licence*], [MIT License],
+    [*License*], [MIT License],
     [*SFGA schema version*], [TBA],
     [*SF version*], [TBA],
     [*harvester version*], [TBA],
@@ -230,46 +233,47 @@ discussion within the Species File Group.
 = Repository
 
 Source code for all components is openly available as shown in @web-locations.
-Versioned releases are archived to Zenodo to ensure long-term availability and
+Versioned releases are archived in Zenodo to ensure long-term availability and
 citability. Each repository contains a `go.mod` file listing Go module
 dependencies.
 
-= Usage Licence
+= Usage License
 
 All components of the SFBorg ecosystem are released under the MIT License. The
 full license text is available in the `LICENSE` file in each repository.
 
 = Implementation
 
-The SFBorg implementation consists of two layers: the SFGA SQLite schema,
-which defines the exchange format, and a suite of applications — `SFlib`,
-`SF`, `Harvester`, and `GNdb` — that produce, consume, and transform SFGA
-archives.
+The SFBorg implementation consists of three layers: the SFGA SQLite schema
+that defines the exchange format, the shared `sflib` library, and a suite of
+applications — `sf`, `harvester`, `hive`, and `gndb` — that produce, consume,
+and transform SFGA archives.
 
 == SFGA Format
 
 
-In contrast with traditional checklists that require transfer to a database to
-be useful, an SFGA file _is_ the database — recipients can open it in any SQL
-client, run queries, and modify records the moment they receive it, with no
-import step and no risk of parsing errors.
+In contrast with traditional checklists that require importing into a
+spreadsheet application or database to be useful, an SFGA file _is_ the
+database — recipients can open it in any SQL client, run queries, and
+modify records the moment they receive it, with no import step and no
+risk of data corruption from import parsing errors.
 
 === Schema design
 
 SFGA is a SQLite schema for biodiversity taxonomic and nomenclatural data,
 published as `schema.sql`, a plain-text SQL dump @mozzherin_ower_2026_sfga. We
-chose CoLDP as the starting point because its entity model is the closest
-existing standard to a normalised relational design. Every CoLDP field is
+chose ColDP as the starting point because its entity model is the closest
+existing standard to a normalized relational design. Every ColDP field is
 present in SFGA and carries the same semantics, so a round-trip conversion
-between the two formats is lossless for CoLDP-conformant data. The schema
-extends CoLDP with fields required for lossless migration among the two SFG
-projects: the Catalogue of Life, and Global Names.TaxonWorks, which models taxa
+between the two formats is lossless for ColDP-conformant data. The schema
+extends ColDP with fields required for lossless migration among the two SFG
+projects: the Catalogue of Life, and Global Names. TaxonWorks, which models taxa
 through rich ontologies, will require additional changes to the schema.
 
 SFGA follows semantic versioning. The current release is v0.4.2. The leading
 zero signals that the schema is still maturing: any minor-version increment
 (e.g. v0.4 → v0.5) may introduce breaking changes. Once the schema has
-stabilised across all production workflows it will be released as v1.0.0,
+stabilized across all production workflows it will be released as v1.0.0,
 after which backward compatibility will be maintained.
 
 === Data tables
@@ -289,7 +293,7 @@ tables are listed separately below):
     [`contact`], [Contact persons for the dataset],
     [`creator`], [Dataset creators (for citation)],
     [`editor`], [Dataset editors],
-    [`publisher`], [Publishing organisation],
+    [`publisher`], [Publishing organization],
     [`contributor`], [Additional contributors],
     [`source`], [Source datasets referenced by this archive],
     [`author`], [Biographical records of nomenclatural authors],
@@ -329,7 +333,7 @@ the rest. The four current namespaces are:
     [*Prefix*], [*Vocabulary*], [*Notes*],
     [`col__`],
     [Catalogue of Life Data Package],
-    [Primary vocabulary; all CoLDP fields are present],
+    [Primary vocabulary; all ColDP fields are present],
 
     [`gn__`], [Global Names], [Global Names-related fields],
     [`sf__`], [Species File], [Fields used by several SFG projects],
@@ -339,15 +343,15 @@ the rest. The four current namespaces are:
 
 Terms for the `gn__`, `sf__`, and `tw__` namespaces are defined at
 `https://terms.sfg.org` (under active development). `col__` terms follow the
-published CoLDP specification @coldp.
+published ColDP specification @coldp.
 
 === Controlled vocabularies
 
 Controlled vocabularies are implemented as read-only tables with hardcoded
-values, following CoLDP conventions where applicable. For example, the
+values, following ColDP conventions where applicable. For example, the
 `taxonomic_status` table defines the permitted values for the
 `col__status_id` column in the `taxon` and `synonym` tables according to
-CoLDP specification:
+ColDP specification:
 
 #figure(
   placement: none,
@@ -369,8 +373,14 @@ CoLDP specification:
   ),
 ) <sfga-taxstatus>
 
-Note that the terms are using botanical semantic, and would require signiicant
-improvement to provide better semantic resolution.
+In order to build a complete global checklist of species across all
+nomenclatural codes, CoL uses simplified nomenclatural terminology that
+works across codes. SFBorg follows the terminology used by CoL
+to be compatible with ColDP. The next phase of SFBorg development
+will integrate SFBorg with TaxonWorks and adopt the NOMEN ontology @dmitriev_yoder_nomen,
+which comprehensively covers all codes. The NOMEN values will be
+mapped to the simplified nomenclatural terminology needed for ColDP
+compatibility.
 
 Other vocabulary tables cover nomenclatural codes, ranks (150+ entries from
 domain to strain), nomenclatural status, type-specimen status, name
@@ -381,7 +391,7 @@ gazetteers.
 == SFlib
 
 Without a shared library, every tool in the ecosystem would re-implement
-the same SFGA read/write logic, format parsers, and normalisation routines
+the same SFGA read/write logic, format parsers, and normalization routines
 independently — `sflib` eliminates that duplication and ensures that a bug
 fix or schema change propagates to all tools at once.
 
@@ -389,11 +399,10 @@ fix or schema change propagates to all tools at once.
 
 `sflib` is a pure-Go library @mozzherin_ower_2026_sflib that
 requires no CGO and no system-level SQLite installation; all SQLite access
-goes through the `modernc.org/sqlite` pure-Go driver. It means that applicatons
+goes through the `modernc.org/sqlite` pure-Go driver. It means that applications
 developed on the base of `sflib` are self-sufficient and do not require
-SQLite to be present. The library is
-organised around five format packages, each providing the same
-`arch.Packager` interface:
+SQLite to be present. The library is organized around five format packages,
+each providing the same `arch.Packager` interface:
 
 #figure(
   placement: none,
@@ -404,13 +413,13 @@ organised around five format packages, each providing the same
     [*Package*], [*Format*], [*Description*],
     [`pkg/sfga`], [SFGA], [Read and write SQLite-based SFGA archives],
     [`pkg/coldp`],
-    [CoLDP],
+    [ColDP],
     [Read and write Catalogue of Life Data Package ZIP archives],
 
     [`pkg/dwca`], [DwCA], [Read and write Darwin Core Archive ZIP files],
     [`pkg/xsv`],
     [CSV / TSV / PSV],
-    [Read and write delimited-value files with DwC or CoLDP column headers; delimiter auto-detected],
+    [Read and write delimited-value files with DwC or ColDP column headers; delimiter auto-detected],
 
     [`pkg/text`],
     [Plain text],
@@ -440,7 +449,7 @@ package:
   lang: "go",
   "sflib.NewText(opts...)   // plain text: one name per line
 sflib.NewXsv(opts...)    // CSV / TSV / PSV
-sflib.NewColdp(opts...)  // CoLDP
+sflib.NewColdp(opts...)  // ColDP
 sflib.NewDwca(opts...)   // DwCA
 sflib.NewSfga(opts...)   // SFGA",
 )
@@ -449,9 +458,9 @@ Key configuration options — passed to any factory — include `OptNomCode` (se
 the nomenclatural code of a dataset: zoological, botanical, bacterial, …),
 `OptJobsNum` (sets the level of concurrency: default 5), `OptBatchSize`
 (defines number of records processed in a batch: default 50,000),
-`OptWithParents` (indicates an intention to create a parent/child hierarchy
-from flat classificatios), and `OptLocalSchemaPath` (tells to use a local
-`schema.sql` instead of fetching the latest one from GitHub).
+`OptWithParents` (an option to create a parent/child hierarchy
+from a flat classification), and `OptLocalSchemaPath` (overrides with a local
+`schema.sql` file instead of fetching the latest one from GitHub).
 
 Record data flows between packages through the `coldp.NameUsage` and
 `coldp.Data` types defined in `pkg/coldp`, which serve as the canonical
@@ -468,11 +477,11 @@ The primary reference implementation of the library is `sf` (see below).
 == SF — Universal Converter and Differ
 
 Biodiversity data comes in multiple formats, and converting between them
-is not a trivial task; `sf` automates the full round-trip — import any
+is not a trivial task; `sf` automates the data interchange — import any
 supported format, query or transform it as SFGA, then export to any other
-format — and also tells you exactly what changed between two versions of a
-dataset. In addition `sf` package allows to prepare outdated SFGA files by
-updating them to the latest available version.
+format. `sf` also can provide a diff of what changed between two versions of a
+dataset. Additionally, the `sf` package migrates older SFGA versions by
+updating them to the latest schema version.
 
 #figure(
   placement: none,
@@ -480,7 +489,7 @@ updating them to the latest available version.
 *(A)* Universal converter allows to import and export various dataset
 formats as SFGA.
 *(B)* Calculation of differences between two SFGA files (currently
-only scientific name strings and authorships are supported).
+only scientific names are supported).
 *(C)* Schema migration allows to upgrade older backward compatible
 versions of SFGA to the current version.],
   sf-figure,
@@ -488,10 +497,10 @@ versions of SFGA to the current version.],
 
 === Importing data into SFGA
 
-`sf from` converts a source file into a pair of SFGA outputs: a plain-text SQL
+The `sf from` subcommand converts a source file into a pair of SFGA outputs: a plain-text SQL
 dump (`.sql`) and a ready-to-use binary SQLite database (`.sqlite`) (@sf-figure
 panel *A*). Supported input formats are Darwin Core Archive (DwCA), Catalogue of
-Life Data Package (CoLDP), delimiter-separated files with DwC or CoLDP headers
+Life Data Package (ColDP), delimiter-separated files with DwC or ColDP headers
 (CSV, TSV, PSV), and plain-text name lists. The format is inferred from the
 file extension and internal structure; the output path prefix is provided by
 the user:
@@ -499,15 +508,15 @@ the user:
 #raw(
   block: true,
   lang: "sh",
-  "sf from coldp dataset.zip  output/dataset   # CoLDP → SFGA
+  "sf from coldp dataset.zip  output/dataset   # ColDP → SFGA
 sf from dwca  dataset.zip  output/dataset   # DwCA  → SFGA
 sf from xsv   dataset.csv  output/dataset   # CSV   → SFGA
 sf from text  names.txt    output/dataset   # names → SFGA",
 )
 
 Input can be a local file path or a remote URL; `sf` downloads and caches
-remote files automatically. To keep smaller footprint of created SFGA files
-there is also a flag to compress them by ZIP algorithm.
+remote files automatically. To conserve disk space, there is also an 
+optional flag to compress the SFGA output with the ZIP algorithm.
 
 === Exporting from SFGA
 
@@ -517,7 +526,7 @@ there is also a flag to compress them by ZIP algorithm.
 #raw(
   block: true,
   lang: "sh",
-  "sf to coldp dataset.sqlite output    # SFGA → CoLDP
+  "sf to coldp dataset.sqlite output    # SFGA → ColDP
 sf to dwca  dataset.sqlite output    # SFGA → DwCA
 sf to xsv   dataset.sqlite output    # SFGA → CSV
 sf to text  dataset.sqlite names     # SFGA → plain text",
@@ -526,27 +535,23 @@ sf to text  dataset.sqlite names     # SFGA → plain text",
 === Comparing datasets
 
 `sf diff` computes a difference between two SFGA files and writes the
-result as a third SFGA archive whose tables record which taxa, names, and
-synonyms were added, modified, or removed. The comparison can optionally
-be scoped to a named taxon in each file (@sf-figure panel *B*):
+result as a third SFGA archive that reports which scientific
+names were added, modified, or removed:
 
 #raw(
   block: true,
   lang: "sh",
-  "sf diff v1.sqlite v2.sqlite diff.sqlite
-sf diff v1.sqlite v2.sqlite diff.sqlite \\
-    --source-taxon Plantae --target-taxon Plantae",
+  "sf diff v1.sqlite v2.sqlite diff.sqlite",
 )
 
-Currently `sf diff` is limited to comparing scientific name strings between
-datasets, however it is intelligent enough to be able to normalize canonical
-forms and authorships to achieve accurate comparison of different lexical
-varians of the same name.
+Names are normalized to canonical forms to achieve accurate comparison
+of different lexical variants of the same name. `sf diff` can also fuzzy
+match misspelled names.
 
 === Migrating schema versions
 
 `sf update` migrates an SFGA file produced by an older schema version to
-the current schema, preserving all data. An additional flag converts a
+the current schema, preserving all data. An additional flag converts an
 flat classification — a list of taxa without explicit parent identifiers —
 into a proper parent/child hierarchy with generated identifiers (@sf-figure
 panel *C*):
@@ -564,18 +569,18 @@ pre-built binary from the GitHub releases page, or with
 
 === Performance
 
-// TODO: an example of converting CoL's CoLDP to SFGA
+// TODO: an example of converting CoL's ColDP to SFGA
 
 == Harvester
 
-Not every biodiversity dataset is published in a standard format; many
+Not every biodiversity dataset is published in a standards-based format; many
 sources distribute data as bespoke database dumps, proprietary spreadsheets,
-or web-scraped content that `sf` cannot handle generically. `Harvester`
-fills that gap with hand-written adapters for each such source.
+or website content that `sf` cannot handle generically. `Harvester`
+fills that gap with hand-written adapters for these sources.
 
 #figure(
   placement: none,
-  caption: [The `harvester get` subcommand converts idiosyncratic datasets
+  caption: [The `harvester get` subcommand converts custom datasets
     to SFGA. Colored non-rectangular shapes represent heterogeneous
     non-standard datasets; the ellipsis indicates additional sources not
     shown.],
@@ -619,7 +624,7 @@ are required.
 === CLI usage
 
 The `harvester list` subcommand prints all registered sources with their labels
-and IDs. The `harvester get` cubcommand fetches and converts a source by label
+and IDs. The `harvester get` subcommand fetches and converts a source by label
 or list position (@harvester-figure):
 
 #raw(
@@ -638,10 +643,11 @@ harvester get ioc  -f local.zip     # use a pre-downloaded file",
 == gndb
 
 GNverifier @mozzherin2024gnverifier is a high-throughput name-verification
-service that resolves scientific names against hundreds of biodiversity data
-sources. Running a local GNverifier instance requires loading those sources
-into a PostgreSQL database; `gndb` automates that loading step, taking SFGA
-archives as its sole input.
+service that resolves scientific names using hundreds of authoritative
+biodiversity data sources. GNverifier can also be run locally, offering the 
+advantage of using a custom set of datasets for verification. Running an
+instance requires loading those sources into a PostgreSQL database; `gndb`
+automates that loading step, taking SFGA archives as its sole input.
 
 #figure(
   placement: none,
@@ -698,50 +704,20 @@ GNverifier — all without reprocessing the original source data.
 
 // TODO: an example of ingesting CoL data.
 
+
+== Hive
+
+
+
 == Conclusions
 
-The four components described above form a coherent system unified by a
-single design decision: SFGA, a SQLite database, serves simultaneously as
-the exchange unit, the live queryable dataset, and the stable contract
-between tools. Every claim made in the Introduction and Project Description
-rests on a specific technical consequence of that decision.
-
-The Introduction argued that conventional archive formats are effectively
-inert — useful only after an import pipeline has processed them. SFGA
-addresses this directly: because the archive _is_ a database, a recipient
-with any SQL client can query, filter, and modify the dataset the moment
-it arrives, with no intermediate step. The Introduction also noted that CSV
-and XML archives are error-prone to produce and import; SFGA removes most
-of those failure modes by replacing free-form text files with a schema that
-enforces field types, controlled vocabularies, and referential structure at
-write time.
-
-The Introduction further noted the absence of a standard diff mechanism.
-`sf diff` fills that gap at the semantic level: rather than a line-by-line
-text diff, it records which taxa, names, and synonyms were added, modified,
-or removed between two dataset versions, and writes the result as a
-queryable SFGA archive in its own right.
-
-The Project Description claimed that the ecosystem enables lossless
-round-trips between formats. That property follows from `sflib`'s
-architecture: all five format packages share the same `coldp.NameUsage`
-in-memory representation, so a DwCA → SFGA → CoLDP conversion does not
-pass through any lossy intermediate. The Project Description also described
-`sflib` as the mechanism that prevents logic duplication across tools; the
-single `arch.Packager` interface, with its `Fetch`, `Create`, and `Export`
-methods, means that a new format can be added to the ecosystem by
-implementing one interface, with no changes required to any existing tool.
-
-The Project Description described `harvester` as handling sources that
-cannot be processed generically. The adapter model confirms this: each
-source is an independent Go package implementing the `data.Convertor`
-interface, registered by label, with a `ManualSteps` flag for sources
-whose conversion cannot be fully automated. The core pipeline is untouched
-when a new source is added.
+SFBorg forms a coherent system unified by a single design decision:
+SFGA, a SQLite database, serves simultaneously as the exchange unit,
+the live queryable dataset, and the stable contract between tools.
 
 *Schema evolution and backward compatibility.* The most significant
 trade-off of the SQLite approach compared with text-based formats is schema
-compatibility. A new Darwin Core term or CoLDP field is invisible to
+compatibility. A new Darwin Core term or ColDP field is invisible to
 existing consumers — they simply encounter an extra column they do not
 recognise and continue working. A new column in the SFGA schema, by
 contrast, is a structural change: SQL queries that reference specific
@@ -754,7 +730,7 @@ the schema commits to additive-only evolution: new columns and tables may
 be added, but nothing will be renamed or removed. Under that regime `sf
 update` provides the same automated forward migration, giving users
 long-term backward compatibility through a single command. Notably, neither
-DwCA nor CoLDP provide any equivalent migration mechanism; consumers of
+DwCA nor ColDP provide any equivalent migration mechanism; consumers of
 those formats are expected to handle schema drift silently or fail.
 
 Taken together, the SFBorg ecosystem demonstrates that representing a
@@ -781,7 +757,7 @@ changes between two SFGA versions as naturally as tracked changes work in
 a manuscript. Offline field tools could carry a working checklist on a
 tablet and synchronise edits back through the existing diff mechanism.
 The SQL interface also makes SFGA-backed checklists immediately accessible
-to AI-assisted workflows without custom integration. Each of these
+to ColDP-assisted workflows without custom integration. Each of these
 directions is a straightforward extension of what the current ecosystem
 already does. The SFGA schema, once stable, is not merely an exchange
 format but a foundation — and the tools described in this paper are the
@@ -799,9 +775,9 @@ Key shared dependencies across the ecosystem:
   CLI framework), with links and brief roles
 
 Tool-specific dependencies (e.g. gndb → PostgreSQL driver) should be noted per tool.
-It is worth noting that all described above applicatios are stand alone binaries
-compiled for CPUs and Operating Systems that cover wast majority of users.
-These files to not require any additional libraries to run.
+It is worth noting that all described above applications are standalone binaries
+compiled for CPUs and Operating Systems that cover vast majority of users.
+These files do not require any additional libraries to run.
 
 == Availability and Maintenance
 
