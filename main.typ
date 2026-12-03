@@ -707,6 +707,24 @@ GNverifier — all without reprocessing the original source data.
 
 == Hive
 
+`hive` is an early prototype of a taxonomic editor that uses SFGA as a backend,
+enabling SFGA files to be directly opened and viewed or edited. It provides 3
+interfaces: commandline, terminal user interface (TUI), and web user inerface 
+(WUI).
+
+#raw(
+  block: true,
+  lang: "sh",
+  "hive view dataset.sqlite   # view an SFGA file in the TUI
+hive edit dataset.sqlite   # edit an SFGA file in the TUI
+hive serve dataset.sqlite  # launches the web editor",
+)
+
+
+=== Validator library
+
+`gsvalidator` is a library used by `hive` to provide additional data
+validations. 
 
 
 == Conclusions
@@ -719,7 +737,7 @@ the live queryable dataset, and the stable contract between tools.
 trade-off of the SQLite approach compared with text-based formats is schema
 compatibility. A new Darwin Core term or ColDP field is invisible to
 existing consumers — they simply encounter an extra column they do not
-recognise and continue working. A new column in the SFGA schema, by
+recognize and continue working. A new column in the SFGA schema, by
 contrast, is a structural change: SQL queries that reference specific
 columns or rely on schema introspection may fail against a newer file.
 Before v1.0.0 this tension is managed by semantic versioning with explicit
