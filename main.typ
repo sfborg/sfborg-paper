@@ -251,9 +251,7 @@ The four current namespaces are:
   ),
 ) <sfga-namespaces>
 
-Terms for the `gn__`, `sf__`, and `tw__` namespaces are defined at `https://terms.sfg.org` (under active development).
 `col__` terms follow the published ColDP specification @coldp.
-TODO: talk to Matt about term's url
 
 === Controlled vocabularies
 
@@ -292,11 +290,11 @@ There are two independent software libraries in `sfborg` that focus on data vali
 === GSvalidator: data validation library
 
 While the SFGA schema can directly enforce data types and referential integrity of foreign keys, the referential integrity checks must be enabled on the SQLite connection and it is also still possible to deviate from the standards by putting invalid text into an SFGA text column.
-We developed a new generic SQLite schema validator library, GSvalidator, that makes it possible to encode data validation rules in JSON and bundle them into rulesets.
+We developed a new generic SQLite schema validator library, `gsvalidator`, that makes it possible to encode data validation rules in JSON and bundle them into rulesets.
 Decoupling data validations from biodiversity informatics software could enable the same data validation rulesets to be shared among infrastructures and built directly into editing tools, both of would facilitate easier data exchange.
 Standards bodies could potentially directly distribute data validation rulesets which could help eliminate the data exchange barriers caused by each infrastructure interpreting the data standards differently enough to break importer compatibility.
 Without shared data validation rulesets, users spend substantial amounts of time manually editing data to make it importable into a different infrastructure.
-An advantage offered by GSvalidator is that researchers can also optionally write their own custom rulesets if they need data validations specific to their research domain and rulesets are easily sharable with collaborators.
+An advantage offered by `gsvalidator` is that researchers can also optionally write their own custom rulesets if they need data validations specific to their research domain and rulesets are easily sharable with collaborators.
 
 ==== Ruleset structure
 Rulesets contain a name, version, description, and list of rules (@ruleset-example).
@@ -308,11 +306,11 @@ Some of the validator types require additional `parameters` like the pattern for
 The `conditions` list determines when a rule is applied, and each condition includes the field, operator and value.
 To help with prioritization, validation rules can be categorized into the severity levels of error, warn, info and debug.
 The debug severity level is intended for developers to provide additional information that can be used to help diagnose issues that might not be problems with the data. 
-The `message` field provides the warning or error displayed in software that uses GSvalidator.
+The `message` field provides the warning or error displayed in software that uses `gsvalidator`.
 Rules can optionally be disabled by setting `is_active` to false.
 
 #figure(
-  caption: [A sample GSvalidator ruleset displaying an example regex rule that checks the species epithet is lowercase. The rule applies only to non-empty `col__specific_epithet` values and then checks the value with the regex pattern. The `...` indicates where additional rules would be added to the list of rules within the ruleset.],
+  caption: [A sample `gsvalidator` ruleset displaying an example regex rule that checks the species epithet is lowercase. The rule applies only to non-empty `col__specific_epithet` values and then checks the value with the regex pattern. The `...` indicates where additional rules would be added to the list of rules within the ruleset.],
   ```json
   {
     "name": "SFGA ruleset",
@@ -342,7 +340,7 @@ Rules can optionally be disabled by setting `is_active` to false.
 
 
 #figure(
-  placement: none, caption: [GSvalidator v0.0.1 validator types.], table(
+  placement: none, caption: [`gsvalidator` v0.0.1 validator types.], table(
     columns: (auto, auto, 1fr),
     stroke: 0.5pt,
     [*Scope*], [*Validator type*], [*Checks that*],
@@ -387,18 +385,18 @@ Contributed libraries for other programming languages would be a welcome additio
 The present rule types were created by porting rulesets from ChecklistBank and TaxonWorks and we have identified some gaps in which adding more rule types could be useful @validator-grid.
 However, when we ported the Biodiversity Data Quality (BDQ) @chapman2020bdq @tdwg2026bdq standard's validations to a ruleset, 21 of 24 validations that can be checked with SFGA data alone were expressible with existing data validation rule types.
 To cover all validations in BDQ and TaxonWorks, we will have to add rule types for: external authority lookup, point-in-area geometry, calendar-aware date logic, and derived string keys.
-Presently, GSvalidator does not yet support all comparison operators across related records, derived string keys (for family-group stems, ICZN alternative spellings, and homonym detection), and still needs more flexible matching (negated matches, constant filters, either-of-several relations).
+Presently, `gsvalidator` does not yet support all comparison operators across related records, derived string keys (for family-group stems, ICZN alternative spellings, and homonym detection), and still needs more flexible matching (negated matches, constant filters, either-of-several relations).
 There are also likely data validation rule types we have not yet even considered that might be needed by the broader community and contributions are welcome.
 
 The BDQ, ChecklistBank, and TaxonWorks rulesets are still early drafts.
-GSvalidator results sometimes do not exactly match the same validation results of infrastructures because of differences in implementation.
-However, the validation results are very similar and if data validation issues flagged by GSvalidator are corrected, it can aid in substantially reducing or eliminating flagged issues across infrastructures.
-Any infrastructures that directly adopt GSvalidator rulesets, could benefit from easier data exchange.
+`gsvalidator` results sometimes do not exactly match the same validation results of infrastructures because of differences in implementation.
+However, the validation results are very similar and if data validation issues flagged by `gsvalidator` are corrected, it can aid in substantially reducing or eliminating flagged issues across infrastructures.
+Any infrastructures that directly adopt `gsvalidator` rulesets, could benefit from easier data exchange.
 
 #figure(
   placement: none,
   kind: table,
-  caption: [GSvalidator validator types by what a rule looks at and what it tests.],
+  caption: [`gsvalidator` validator types by what a rule looks at and what it tests.],
   {
     show raw: set text(size: 0.7em)
     table(
@@ -653,7 +651,7 @@ Converting SQLite archive of Integrated Taxonomic Information System with 1 mill
 
 === Hive
 
-`hive` is an early prototype of a taxonomic editor that directly uses the SFGA file as a database, enabling SFGA files to be directly viewed or edited.
+`hive` is an early prototype of a taxonomic editor that directly uses the SFGA file as a database, enabling SFGA files to be viewed or edited.
 It provides 3 interfaces: commandline, terminal user interface (TUI), and web user interface
 (WUI).
 
@@ -665,10 +663,61 @@ hive edit dataset.sqlite   # edit an SFGA file in the TUI
 hive serve dataset.sqlite  # launches the web editor",
 )
 
-Hive provides a simple interface for entering scientific names, which are parsed by GNparser into atomized fields.
-References can be cited by searching the SFGA reference table.
-If the reference is not already in the database, then references can be quickly added by using BHLnames to check for the original description in the Biodiversity Heritage Library, searching OpenAlex by DOI, or pasting in BibTeX which is parsed locally into the proper reference fields.
+Edits made by the user are attributed to them with their ORCiD in the record's `col__modified_by` field.
+The ORCID iD is supplied by the `HIVE_ORCID` environment variable, the `--orcid` option, or the config file.
+The config file can be managed with:
 
+#raw(
+  block: true,
+  lang: "sh",
+  "hive config set orcid 0000-0002-1825-0097   # sets the ORCID iD
+hive config get orcid                        # get the ORCID iD
+hive config path                             # show where the config file is",
+)
+
+==== Data validation
+
+`hive` uses `gsvalidator` to flag data issues defined in the validation rulesets.
+It can be run in the TUI, WUI, or by using the commandline:
+
+#raw(
+  block: true,
+  lang: "sh",
+  "hive validate dataset.sqlite   # run the validation engine on an SFGA archive",
+)
+
+Data validations are also run when a record is saved to provide immediate feedback on data issues.
+When an SFGA archive is opened for editing by `hive`, it adds a `__gsvalidator_results` table to store the validation results.
+The `__` prefix indicates that it is a supplemental table added to the SFGA schema.
+The `v0.0.1` release includes the clb_sfga and hive_sfga rulesets.
+Full rulesets can be disabled, individual rules can be muted, and the severity of rules can be changed:
+
+#raw(
+  block: true,
+  lang: "sh",
+  "hive ruleset disable dataset.sqlite clb                  # disable a ruleset
+hive ruleset enable dataset.sqlite clb                   # turn it back on
+hive rule mute dataset.sqlite clb_doi_invalid            # turn off one rule
+hive rule severity dataset.sqlite clb_doi_invalid error  # change rule severity
+hive rule reset dataset.sqlite clb_doi_invalid           # restore rule defaults",
+)
+
+In future releases we plan on providing more rules and rulesets for BDQ, ChecklistBank, Hive, and TaxonWorks.
+We plan on also adding a rules editor to `hive` so that users will have the ability to define their own data validation rules and rulesets specific to their research needs.
+
+==== User interface
+
+Presently, the `hive` TUI and WUI provide 4 main screens: metadata, taxa, references and issues.
+Metadata for the database including people and organizations can be viewed or edited in the metadata screen and saves into the SFGA metadata table.
+The taxa screen provides a browseable tree of the taxonomic classification in which taxa can be viewed or edited.
+The tree also enables easily adding new children or sister taxa.
+From a taxon page, name relations and synonyms can be added, moved, or removed.
+`hive` provides a simple interface for entering scientific names, which are parsed by GNparser @gnparser into atomized fields.
+References can be cited by searching the SFGA reference table.
+If the reference is not already in the database, then references can be quickly added by using BHLnames @Mozzherin_Ower_2020 @Ower_Mozzherin_2021 to find the page of the original description in Biodiversity Heritage Library @gwinn2009biodiversity, by DOI lookup from OpenAlex @priem2022openalex, or by pasting in BibTeX @patashnik1988bibtexing which is parsed locally into the proper reference fields.
+The issues screen shows output from `gsvalidator` with the ability to filter by table, severity, or issue type.
+Links are provided to records with issues to easily navigate to them to fix the issue.
+Typing `r` in the TUI or clicking the recompute button in the WUI re-runs `gsvalidator` on the full database.
 
 
 === gndb
