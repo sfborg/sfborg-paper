@@ -2,6 +2,7 @@
 #import "sf-figure.typ": sf-figure
 #import "harvester-figure.typ": harvester-figure
 #import "gndb-figure.typ": gndb-figure
+#import "music-figure.typ": music-figure
 
 #let ver-go = "v1.27"
 #let ver-sfga = "v0.5.1" 
@@ -32,7 +33,7 @@
   An SFGA is a self-contained SQLite database in a single file, allowing recipients to query and modify data immediately using standard SQL tools — no import step required.
   Applications can also directly use SFGA as a database backend.
   Validation rules are kept separate from the software: `gsvalidator`, a new generic schema validator library for SQLite databases, reads validation rules declared in JSON and bundled into rulesets.
-  Standards bodies and infrastructures can publish their data validation rulesets, so that data providers can check a dataset against shared rules prior to submission.
+  Standards bodies and infrastructures could publish their data validation rulesets, so that data providers could check a dataset against shared rules prior to submission.
   The ecosystem currently includes: `sf`, a universal converter between DwCA, ColDP, and other formats, which also computes data diffs between two SFGA archives to identify added, modified, or removed scientific names; `harvester`, for ingesting non-standard or legacy data sources; `hive`, an SFGA viewer and editor; and `gndb`, which loads SFGA archives directly into the GNverifier PostgreSQL database.
   Shared functionality is centralized in the `gsvalidator` and `sflib` libraries, reducing duplication and lowering the cost of adding new tools.
   SFBorg is already in production use within Species File Group.
@@ -68,34 +69,32 @@ Such archives are effectively "inert": their contents cannot be queried or modif
 The creation of exchange archives is also error-prone.
 Providers must ensure that all field names are correct, that every row contains the right number of items, that delimiter characters in CSV files are properly escaped, and that all data uses UTF-8 encoding.
 Importing a dataset involves several parsing steps, any of which may fail or produce incorrect results when the archive contains inconsistencies.
-Such errors must then be resolved by the recipient, and the imported data may not faithfully represent the original.
+Such errors must then be resolved by the recipient, and the imported data may not truly represent the original.
 Furthermore, when a dataset is released multiple times there is no standard mechanism to identify what has changed between successive versions.
 
 In this paper we propose a different approach: representing an exchange standard as a SQLite database.
 SQLite is an exception to the general rule that database files make poor archival targets.
-The SQLite binary format and its SQL representation have been stable for more than twenty years and are committed to remaining backward-compatible until at least the year 2050.
-Because a database and its SQL backup each consist of a single file, sharing is straightforward.
+The SQLite binary format and its SQL representation have been stable for more than twenty years with backward-compatibility promised until at least the year 2050.
 The format is so well regarded that the United States Library of Congress designates SQLite as an archival standard @SQLite3LOC, alongside XML and JSON.
+Because a database and its SQL backup each consist of a single file, sharing is straightforward.
 SQLite is a high-performance, locally accessible database that scales to terabytes, covering the vast majority of biodiversity datasets in practice.
 It is supported by well-maintained libraries in every major programming language, and it is pre-installed on virtually all modern computers and mobile devices.
-A dataset delivered as a SQLite file is immediately
-"active": recipients can query and modify it directly, without any import step.
-A stable, schema-defined archive also enables a wide variety of applications to use it directly as their database backend, and applications written in different programming languages can interoperate through their respective SQLite bindings.
-Because the schema is built on the foundation of existing standards, all fields and controlled vocabularies are defined, which reduces the risk of semantic and structural inconsistencies.
+A dataset delivered as a SQLite file is immediately "active": recipients can query and modify it directly, without any import step.
+A stable, schema-defined archive could enable a wide variety of applications to use it directly as their database backend, and applications written in different programming languages could interoperate through their respective SQLite bindings.
+Our aim is to make receiving a biodiversity archive like receiving a music file that can be immediately played, converted to other audio formats, remixed into a new song, and validated to ensure file format conformance (@music-figure A).
 
 Species File Group (SFG) of the Illinois Natural History Survey at the University of Illinois participates in three major biodiversity informatics projects: TaxonWorks @taxonworks, a taxonomic workbench and virtual research environment; the Catalogue of Life @col, an aggregator aiming to build a comprehensive checklist of all known species; and Global Names Architecture @globalnames-web, a suite of tools for scientific names.
-We developed the SFBorg project to consolidate standardizing datasets from diverse sources and to streamline data exchange among SFG projects.
-Rather than the conventional XML, JSON, or CSV formats, SFBorg defines its exchange standard as an SQLite schema.
-This design allows datasets to be explored and modified via SQL without any prior import step, and supports a growing ecosystem of applications that use SFGA archives directly as their database backend.
-The SFBorg project comprises the SFGA SQLite schema, the `sflib` shared library that encapsulates the functionality required to convert archives to and from SFGA, and several applications that use an SFGA file as their primary database.
+We developed the SFBorg project to consolidate standardization of datasets from diverse sources and to streamline data exchange among SFG projects.
+Rather than the conventional XML, JSON, or CSV formats, SFBorg defines its exchange standard as an SQLite schema named the Species File Group Archive (SFGA).
+This design allows datasets to be viewed, edited, converted, or analyzed with a growing ecosystem of applications that use a SQLite archive directly as their database backend (@music-figure B).
 
-In this paper we describe the SFBorg project and its components: the SFGA schema and its suite of SFGA-powered applications.
+#figure(
+  placement: none, caption: [ Similar to an MP3 file (A) that can be opened in an ecosystem of applications and distributed as a single file, an SFGA file (B) supports applications for viewing, editing, converting, aggregating, and disseminating biodiversity data. ], music-figure,
+) <music-figure>
 
 = Project Description
 
-At the heart of SFBorg is the Species File Group Archive (SFGA): a single, self-contained SQLite database file that serves simultaneously as the exchange unit and as a live, queryable database.
-Unlike conventional archive formats that bundle static CSV, JSON, or XML files, an SFGA file is immediately accessible via any SQL client or SQLite-aware library — the dataset and its query interface travel together.
-This design positions SFGA as a practical answer to the limitations of inert archive formats: recipients can inspect, filter, and transform a dataset the moment they receive it, without any import pipeline.
+At the heart of SFBorg is the SFGA file: a single, self-contained SQLite database that serves simultaneously as the exchange format and as a live, queryable database.
 
 The ecosystem around SFGA currently consists of four applications: 1) `sf` is a universal converter: it reads biodiversity data from DwCA, ColDP, CSV files where fields are defined according to DwCA or ColDP terms, or simply from lists of scientific names, normalizes them into SFGA, and can re-export SFGA files as all these formats.
 It also computes diffs between two SFGA versions of data, identifying added, modified, and removed scientific names.
@@ -106,18 +105,14 @@ All four tools are built on `sflib`, a shared Go library that encapsulates core 
 The overall data flow is: _ingest_ (`sf` / `harvester`) → _normalize_ to SFGA → _edit_ (`hive`) → _diff_ (`sf`) → _export or load_ (`sf` / `gndb`).
 
 SFBorg is in active production use.
-Over 10% of Catalogue of Life datasets are produced using `harvester` to convert the data and  `sf` to generate ColDP archives after which they are assembled into the CoL global checklist.
+Over 10% of Catalogue of Life datasets are produced using `harvester` to convert the data and `sf` to generate ColDP archives after which they are assembled into the CoL global checklist.
 Global Names relies on `gndb` as its sole mechanism for updating the taxonomic data in its GNverifier PostgreSQL database.
-A third production workflow is under active development: `sf` is being extended to convert flat taxonomic classifications — datasets that list taxa without explicit identifiers or parent–child relationships — into a proper parent/child hierarchy with generated identifiers.
-This capability is intended to support the migration of taxonomist-curated datasets into TaxonWorks, lowering the barrier for taxonomists to curate their data in a virtual research environment.
-Although the SFGA schema is still maturing and may undergo significant revision if limitations are encountered, it uses semantic versioning with migrations to upgrade archives with an older version of SFGA to the latest version.
-
-SFBorg was created by the Species File Group (SFG) at the Illinois Natural History Survey, University of Illinois at Urbana-Champaign, to serve the data-exchange needs of its three main projects: TaxonWorks, Catalogue of Life, and Global Names.
-All components of the ecosystem are released under the MIT license and hosted on GitHub; we hope the SFBorg ecosystem will also be useful to the broader community, and contributions are welcome.
+A third production workflow is under active development: importing SFGA archives into TaxonWorks.
+To support this workflow, `sf` has been extended to convert flat taxonomic classifications — datasets that list taxa without explicit identifiers or parent–child relationships — into a parent/child hierarchy with generated identifiers.
+We hope the SFBorg ecosystem will also be useful to the broader community, and contributions are welcome.
 
 Looking ahead, the SFBorg team sees SFGA not merely as a pipeline format but as a stable platform for a broader class of applications — analogous to the role that stable document/spreadsheet formats play in enabling diverse editors, viewers, and collaboration workflows.
 A normalized, SQL-queryable schema for biodiversity data could support a universal taxonomic editor (`hive` is a prototype), where any SFGA-aware application can open any checklist file without a server setup; a web-based viewer that makes a taxonomist's life work publicly accessible the moment data are converted; diff-based peer review, where reviewers annotate semantic changes between two SFGA versions much as tracked changes work in a word processor; offline field tools that carry a working checklist on a tablet and synchronize changes back via the existing diff mechanism; direct data publication as citable packages in repositories such as Zenodo or Dryad; and AI-assisted workflows, where the SQL interface allows natural-language queries over a checklist without custom integration.
-
 
 = Web Location (URIs)
 
@@ -170,8 +165,7 @@ The full license text is available in the `LICENSE` file in each repository.
 
 = Implementation
 
-The SFBorg implementation consists of three layers: the SFGA SQLite schema that defines the exchange format, the `gsvalidator` and `sflib` libraries, and a suite of applications — `sf`, `harvester`, `hive`, and `gndb` — that produce, consume, and transform SFGA archives. In contrast with traditional checklists that require importing into a spreadsheet application or database to be useful, an SFGA file _is_ the database — recipients can open it in any SQLite-compatible client, run queries, and modify records the moment they receive it, with no import step and no risk of silent data corruption from import parsing errors.
-
+The SFBorg implementation consists of three layers: the SFGA SQLite schema that defines the exchange format, the `gsvalidator` and `sflib` libraries, and a suite of applications — `sf`, `harvester`, `hive`, and `gndb` — that produce, consume, and transform SFGA archives.
 
 == Schema
 
@@ -285,8 +279,6 @@ Other vocabulary tables cover nomenclatural codes, ranks (150+ entries from doma
 
 == Libraries
 
-There are two independent software libraries in `sfborg` that focus on data validation and data processing.
-
 === GSvalidator: data validation library
 
 While the SFGA schema can directly enforce data types and referential integrity of foreign keys, the referential integrity checks must be enabled on the SQLite connection and it is also still possible to deviate from the standards by putting invalid text into an SFGA text column.
@@ -386,17 +378,17 @@ The present rule types were created by porting rulesets from ChecklistBank and T
 However, when we ported the Biodiversity Data Quality (BDQ) @chapman2020bdq @tdwg2026bdq standard's validations to a ruleset, 21 of 24 validations that can be checked with SFGA data alone were expressible with existing data validation rule types.
 To cover all validations in BDQ and TaxonWorks, we will have to add rule types for: external authority lookup, point-in-area geometry, calendar-aware date logic, and derived string keys.
 Presently, `gsvalidator` does not yet support all comparison operators across related records, derived string keys (for family-group stems, ICZN alternative spellings, and homonym detection), and still needs more flexible matching (negated matches, constant filters, either-of-several relations).
-There are also likely data validation rule types we have not yet even considered that might be needed by the broader community and contributions are welcome.
+There are also likely data validation rule types we have not yet even considered that might be needed by the broader community and ruleset/rule contributions are welcome.
+The gaps identified in @validator-grid could be areas in which we might benefit from new validation rules or those rule types genuinely might not be needed for validation of biodiversity data.
 
 The BDQ, ChecklistBank, and TaxonWorks rulesets are still early drafts.
 `gsvalidator` results sometimes do not exactly match the same validation results of infrastructures because of differences in implementation.
-However, the validation results are very similar and if data validation issues flagged by `gsvalidator` are corrected, it can aid in substantially reducing or eliminating flagged issues across infrastructures.
-Any infrastructures that directly adopt `gsvalidator` rulesets, could benefit from easier data exchange.
+However, the validation results are similar and if data validation issues flagged by `gsvalidator` are corrected, it should reduce flagged issues across infrastructures, simplifying data interchange.
 
 #figure(
   placement: none,
   kind: table,
-  caption: [`gsvalidator` validator types by what a rule looks at and what it tests.],
+  caption: [A matrix showing the supported `gsvalidator` validation rule types and gaps (#gap) not supported yet.],
   {
     show raw: set text(size: 0.7em)
     table(
@@ -421,7 +413,7 @@ Any infrastructures that directly adopt `gsvalidator` rulesets, could benefit fr
 
 === SFlib: data processing library
 
-Without a shared data processing library, every tool in the ecosystem would re-implement the same SFGA read/write logic, format parsers, and normalization routines independently — SFlib eliminates that duplication and ensures that a bug fix or schema change propagates to all tools at once.
+Without a shared data processing library, every tool in the ecosystem would re-implement the same SFGA read/write logic, format parsers, and normalization routines independently — SFlib eliminates that duplication and ensures that bug fixes or schema changes propagate to all tools at once.
 
 ==== Package structure
 
@@ -770,7 +762,7 @@ The separation means that the same SFGA file produced by `sf` can be examined in
 Importing SFGA archive of Catalogue of Life XR edition with 8.5 million names and 5.2 million taxa to GNverifier PostgreSQL database takes 24 minutes on a computer with Intel i9-12900KF 24-core processor and 64 GB of memory.
 
 
-== Conclusions
+== Additional information
 
 SFBorg forms a coherent system unified by a single design decision: SFGA, a SQLite database, serves simultaneously as the exchange unit, the live queryable dataset, and the stable contract between tools.
 
@@ -800,7 +792,6 @@ A universal taxonomic editor like `hive` could open any SFGA file the way a word
 A web-based viewer could make a taxonomist's life work publicly accessible the moment the data are converted.
 Diff-based peer review could let reviewers annotate semantic changes between two SFGA versions as naturally as tracked changes work in a manuscript.
 Offline field tools could carry a working checklist on a tablet and synchronize edits back through the existing diff mechanism.
-The SQL interface also makes SFGA-backed checklists immediately accessible to ColDP-assisted workflows without custom integration.
 Each of these directions is a straightforward extension of what the current ecosystem already does.
 The SFGA schema, once stable, is not merely an exchange format but a foundation — and the tools described in this paper are the first layer built on it.
 
@@ -813,28 +804,28 @@ Key dependencies across the ecosystem:
 
 - *sflib* — internal shared library (all tools)
 - *gsvalidator* — data validation library presently used only by `hive`
-- List other major external Go packages used (e.g. for SQLite driver, name parsing,
+- TODO: List other major external Go packages used (e.g. for SQLite driver, name parsing,
   CLI framework), with links and brief roles
 
-Tool-specific dependencies (e.g. gndb → PostgreSQL driver) should be noted per tool.
-It is worth noting that all described above applications are standalone binaries compiled for CPUs and Operating Systems that cover vast majority of users.
+TODO: Tool-specific dependencies (e.g. gndb → PostgreSQL driver) should be noted per tool.
+It is worth noting that all the applications described above are standalone binaries compiled for CPUs and operating systems that cover the vast majority of users.
 These files do not require any additional libraries to run.
 
 == Availability and Maintenance
 
-State the current development status of each component (stable / beta / active development).
+TODO: State the current development status of each component (stable / beta / active development).
 Describe the maintenance commitment and how the community can contribute
 (pull requests, issue tracker, contribution guidelines).
 
 
 = Acknowledgements
 
-Acknowledge funding sources (grant numbers), the Species File Group, any data providers whose datasets were used for testing, and contributors who do not qualify as authors.
+TODO: Acknowledge funding sources (grant numbers), the Species File Group, any data providers whose datasets were used for testing, and contributors who do not qualify as authors.
 
 
 = Author Contributions
 
-List each author's CRediT roles:
+TODO: List each author's CRediT roles:
 
 - *Author One:* Conceptualization, Software (sflib, SF, gndb), Writing – original draft
 - *Author Two:* Methodology, Validation, Writing – review & editing
