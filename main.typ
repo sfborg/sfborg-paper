@@ -5,12 +5,14 @@
 #import "music-figure.typ": music-figure
 
 #let ver-go = "v1.27"
-#let ver-sfga = "v0.5.1" 
+#let ver-sfga = "v0.5.2" 
 #let ver-sflib = "v0.6.2"
 #let ver-sf = "v0.3.1"
 #let ver-harv = "v0.2.2"
 #let ver-hive = "v0.0.1"
+#let ver-gsvalidator = "v0.0.1"
 #let ver-gndb = "v0.1.4"
+#let ver-migration = "v0.3.25"
 #let gap = text(fill: red, font: "DejaVu Sans Mono", fallback: false)[✗]
 
 #show: article.with(
@@ -32,10 +34,11 @@
     *New information:* We introduce SFBorg, a SQLite-based ecosystem for biodiversity dataset development and exchange centered on the Species File Group Archive (SFGA) schema.
   An SFGA is a self-contained SQLite database in a single file, allowing recipients to query and modify data immediately using standard SQL tools — no import step required.
   Applications can also directly use SFGA as a database backend.
+  The ecosystem currently includes: `sf`, a universal converter between DwCA, ColDP, and other formats, which also computes data diffs between two SFGA archives to identify added, modified, or removed scientific names; `harvester`, for ingesting non-standard or legacy data sources; `hive`, an SFGA viewer and editor; and `gndb`, which loads SFGA archives directly into the GNverifier PostgreSQL database.
+  Shared functionality is centralized in the `sflib` library, reducing duplication and lowering the cost of adding new tools.
+  TODO: The `gsvalidator` library's purpose is to provide data generic schema validation.
   Validation rules are kept separate from the software: `gsvalidator`, a new generic schema validator library for SQLite databases, reads validation rules declared in JSON and bundled into rulesets.
   Standards bodies and infrastructures could publish their data validation rulesets, so that data providers could check a dataset against shared rules prior to submission.
-  The ecosystem currently includes: `sf`, a universal converter between DwCA, ColDP, and other formats, which also computes data diffs between two SFGA archives to identify added, modified, or removed scientific names; `harvester`, for ingesting non-standard or legacy data sources; `hive`, an SFGA viewer and editor; and `gndb`, which loads SFGA archives directly into the GNverifier PostgreSQL database.
-  Shared functionality is centralized in the `gsvalidator` and `sflib` libraries, reducing duplication and lowering the cost of adding new tools.
   SFBorg is already in production use within Species File Group.
   All code is open source and available on GitHub under the MIT license.
   #v(1em) ],
@@ -102,16 +105,16 @@ It also computes diffs between two SFGA versions of data, identifying added, mod
 3) `hive` is a taxonomic viewer and editor that uses SFGA as a backend database.
 4) `gndb` loads an SFGA archive directly into the PostgreSQL database schema used by GNverifier, completing the pipeline at the downstream end. It can be used to run a custom version of GNverifier with the ability to load any desired sources for scientific name verification workflows.
 All four tools are built on `sflib`, a shared Go library that encapsulates core SFGA functionality and prevents duplication of conversion, diff, modification, and normalization logic across the ecosystem.
-The overall data flow is: _ingest_ (`sf` / `harvester`) → _normalize_ to SFGA → _edit_ (`hive`) → _diff_ (`sf`) → _export or load_ (`sf` / `gndb`).
+(TODO: convert to figure) The overall data flow is: _ingest_ (`sf` / `harvester`) → _normalize_ to SFGA → _edit_ (`hive`) → _diff_ (`sf`) → _export or load_ (`sf` / `gndb`).
+TODO: Add short section on gsvalidator
 
 SFBorg is in active production use.
 Over 10% of Catalogue of Life datasets are produced using `harvester` to convert the data and `sf` to generate ColDP archives after which they are assembled into the CoL global checklist.
 Global Names relies on `gndb` as its sole mechanism for updating the taxonomic data in its GNverifier PostgreSQL database.
 A third production workflow is under active development: importing SFGA archives into TaxonWorks.
-To support this workflow, `sf` has been extended to convert flat taxonomic classifications — datasets that list taxa without explicit identifiers or parent–child relationships — into a parent/child hierarchy with generated identifiers.
-We hope the SFBorg ecosystem will also be useful to the broader community, and contributions are welcome.
+(TODO: make sure invitation to participate in the project is made elsewhere)
 
-Looking ahead, the SFBorg team sees SFGA not merely as a pipeline format but as a stable platform for a broader class of applications — analogous to the role that stable document/spreadsheet formats play in enabling diverse editors, viewers, and collaboration workflows.
+Looking ahead, the SFBorg team sees SFGA not merely as a pipeline format but as a stable platform for a broader class of applications — analogous to the role that stable document/spreadsheet formats play in enabling diverse editors, viewers, and collaboration workflows (@music-figure).
 A normalized, SQL-queryable schema for biodiversity data could support a universal taxonomic editor (`hive` is a prototype), where any SFGA-aware application can open any checklist file without a server setup; a web-based viewer that makes a taxonomist's life work publicly accessible the moment data are converted; diff-based peer review, where reviewers annotate semantic changes between two SFGA versions much as tracked changes work in a word processor; offline field tools that carry a working checklist on a tablet and synchronize changes back via the existing diff mechanism; direct data publication as citable packages in repositories such as Zenodo or Dryad; and AI-assisted workflows, where the SQL interface allows natural-language queries over a checklist without custom integration.
 
 = Web Location (URIs)
@@ -161,7 +164,7 @@ Each repository contains a `go.mod` file listing Go module dependencies.
 = Usage License
 
 All components of the SFBorg ecosystem are released under the MIT License.
-The full license text is available in the `LICENSE` file in each repository.
+The full license text is available in the `LICENSE` file in each repository. Use and contributions from the community are welcome.
 
 = Implementation
 
@@ -228,7 +231,7 @@ SFGA #ver-sfga contains the following data tables (controlled-vocabulary tables 
 
 Every column name is prefixed with a namespace token that identifies the vocabulary it belongs to.
 This makes the origin of each field explicit and allows tools to process only the namespaces they understand while ignoring the rest.
-The four current namespaces are:
+@sfga-namespaces shows the four current namespaces.
 
 #figure(
   placement: none, caption: [Column namespace prefixes used in SFGA.], table(
@@ -250,7 +253,7 @@ The four current namespaces are:
 === Controlled vocabularies
 
 Controlled vocabularies are implemented as read-only tables with hardcoded values, following ColDP conventions where applicable.
-For example, the `taxonomic_status` table defines the permitted values for the `col__status_id` column in the `taxon` and `synonym` tables according to ColDP specification:
+For example, the `taxonomic_status` table (@sfga-taxstatus) defines the permitted values for the `col__status_id` column in the `taxon` and `synonym` tables according to ColDP specification.
 
 #figure(
   placement: none, caption: [The `taxonomic_status` controlled vocabulary table (v0.4.2).], table(
@@ -266,7 +269,7 @@ For example, the `taxonomic_status` table defines the permitted values for the `
     [`MISAPPLIED`],
     [A name used incorrectly in the literature for a different taxon],
 
-    [`BARE_NAME`], [A name published without a formal description],
+    [`BARE_NAME`], [A name published without a formal description or placement],
   ),
 ) <sfga-taxstatus>
 
@@ -283,7 +286,7 @@ Other vocabulary tables cover nomenclatural codes, ranks (150+ entries from doma
 
 While the SFGA schema can directly enforce data types and referential integrity of foreign keys, the referential integrity checks must be enabled on the SQLite connection and it is also still possible to deviate from the standards by putting invalid text into an SFGA text column.
 We developed a new generic SQLite schema validator library, `gsvalidator`, that makes it possible to encode data validation rules in JSON and bundle them into rulesets.
-Decoupling data validations from biodiversity informatics software could enable the same data validation rulesets to be shared among infrastructures and built directly into editing tools, both of would facilitate easier data exchange.
+Decoupling data validations from biodiversity informatics software could enable the same data validation rulesets to be shared among infrastructures and built directly into editing tools, both of which would facilitate easier data exchange.
 Standards bodies could potentially directly distribute data validation rulesets which could help eliminate the data exchange barriers caused by each infrastructure interpreting the data standards differently enough to break importer compatibility.
 Without shared data validation rulesets, users spend substantial amounts of time manually editing data to make it importable into a different infrastructure.
 An advantage offered by `gsvalidator` is that researchers can also optionally write their own custom rulesets if they need data validations specific to their research domain and rulesets are easily sharable with collaborators.
@@ -293,7 +296,7 @@ Rulesets contain a name, version, description, and list of rules (@ruleset-examp
 Each rule has an id, name, and description.
 The description could be particularly useful for teaching the validation rules.
 The `table_name` and `field_name` indicate the target of the validation rule.
-The `validator_type` field indicates the type of rule with 18 different rule types currently supported @validator-types.
+The `validator_type` field indicates the type of rule with 18 different rule types currently supported (@validator-types).
 Some of the validator types require additional `parameters` like the pattern for a regex rule.
 The `conditions` list determines when a rule is applied, and each condition includes the field, operator and value.
 To help with prioritization, validation rules can be categorized into the severity levels of error, warn, info and debug.
@@ -332,7 +335,7 @@ Rules can optionally be disabled by setting `is_active` to false.
 
 
 #figure(
-  placement: none, caption: [`gsvalidator` v0.0.1 validator types.], table(
+  placement: none, caption: [`gsvalidator` #ver-gsvalidator validator types.], table(
     columns: (auto, auto, 1fr),
     stroke: 0.5pt,
     [*Scope*], [*Validator type*], [*Checks that*],
@@ -367,7 +370,7 @@ Rules can optionally be disabled by setting `is_active` to false.
 
 #raw(block: true, lang: "sh", "go get github.com/sfborg/gsvalidator")
 
-See the `hive` (see below) source code as a primary reference implementation.
+See the `hive` source code as a primary reference implementation.
 
 The JSON rulesets could also be used by any programming language.
 Contributed libraries for other programming languages would be a welcome addition.
@@ -419,9 +422,9 @@ Without a shared data processing library, every tool in the ecosystem would re-i
 
 SFlib is a pure-Go library @mozzherin_ower_2026_sflib that requires no CGO and no system-level SQLite installation; all SQLite access goes through the `modernc.org/sqlite` pure-Go driver.
 It means that applications developed on the base of SFlib are self-sufficient and do not require SQLite to be present.
-Another important dependency is `ariga/atlas` which provides the declarative schema migration.
+(TODO: consolidate migrations system) Another important dependency is `ariga/atlas` which provides the declarative schema migration.
 Dealing with migration consequences in SFlib significantly simplifies maintenance of downstream projects that depend on the library.
-SFlib is organized around five format packages, each providing the same `arch.Packager` interface:
+SFlib is organized around five format packages, each providing the same `arch.Packager` interface (@sflib-packages).
 
 #figure(
   placement: none, caption: [SFlib format packages.], table(
@@ -474,26 +477,28 @@ Key configuration options — passed to any factory — include `OptNomCode` (se
 (defines number of records processed in a batch: default 50,000),
 `OptWithParents` (an option to create a parent/child hierarchy from a flat classification), and `OptLocalSchemaPath` (overrides with a local `schema.sql` file instead of fetching the latest one from GitHub).
 
-Record data flows between packages through the `coldp.NameUsage` and `coldp.Data` types defined in `pkg/coldp`, which serve as the canonical in-memory representation regardless of the source or target format.
+Data flows between packages through the `coldp.NameUsage` and `coldp.Data` types defined in `pkg/coldp`, which serve as the canonical in-memory representation regardless of the source or target format.
 
 ==== Schema Migration
 
 One significant difference between getting information from CSV file using a controlled vocabulary terms and querying data from the database is that SQL query must contain only columns that exist in the corresponding tables.
-It means that SFLIB can only use a compatible version of SFGA.
+It means that SFlib can only use a compatible version of SFGA.
 
-To solve this problem we added an automatic migration of the SFGA to the desired version.
+To solve this problem we added an automatic migration of old SFGA versions to the latest version.
 It is achieved by using Atlas @atlas library.
 The resulting migration is declarative.
-SFLIB reads SFGA file, determines the difference of its schema in comparison with required schema and creates SQL queries that synchronize any compatible version of SFGA schema with current one.
+SFlib reads the old SFGA file, determines the difference of its schema in comparison with the latest schema and creates SQL queries that synchronize any compatible version of SFGA schema with current one.
+(TODO: decide whether to keep next 2 sentences) For controlled vocabulary changes, the vocabulary terms are dropped and re-imported.
+If a term is removed, then SFlib needs to include additional logic to convert the old term.
 
-SFLIB's Fetch() function checks the schema version of an incoming SFGA file and automatically adjusts it to the current version.
-As a result every program that uses Fetch() runs the migration in the background.
+SFlib's Fetch() function checks the schema version of an incoming SFGA file and automatically adjusts it to the current version.
+As a result, every program that uses Fetch() runs the migration in the background.
 
 Declarative migration works great most of the time.
 However if the schema underwent dramatic changes there might be not enough information to calculate the difference between schemas.
 If such cases arise while we are approaching the stable v1.0.0 of the schema, we will add older SFGA schema as yet another import format.
 
-We introduced automatic migration in SFGA v0.5.1.
+We introduced automatic migration in SFGA #ver-migration.
 Thus this version is the oldest supported by the migration feature.
 
 ==== Usage
@@ -502,15 +507,14 @@ Thus this version is the oldest supported by the migration feature.
 
 #raw(block: true, lang: "sh", "go get github.com/sfborg/sflib")
 
-The primary reference implementation of the library is `sf` (see below).
+The primary reference implementation of the library is `sf`.
 
 == Applications
 
 === SF — Universal Converter and Differ
 
 Biodiversity data comes in multiple formats, and converting between them is not a trivial task; `sf` automates the data interchange — import any supported format, query or transform it as SFGA, then export to any other format.
-`sf` also can provide a diff of what changed between two versions of a dataset.
-Additionally, the `sf` package migrates older SFGA versions by updating them to the latest schema version.
+`sf` also can provide a diff of what changed between two versions of the same dataset or two different datasets.
 
 #figure(
   placement: none, caption: [The functionality of `sf` subcommands.
@@ -521,10 +525,9 @@ Additionally, the `sf` package migrates older SFGA versions by updating them to 
 
 ==== Importing data into SFGA
 
-The `sf from` subcommand converts a source file into a pair of SFGA outputs: a plain-text SQL dump (`.sql`) and a ready-to-use binary SQLite database (`.sqlite`) (@sf-figure panel *A*).
+The `sf from` subcommand converts a source file into a pair of SFGA outputs: a plain-text SQL dump (`.sql`) and a ready-to-use binary SQLite database (`.sqlite`) (@sf-figure A).
 Supported input formats are Darwin Core Archive (DwCA), Catalogue of Life Data Package (ColDP), delimiter-separated files with DwC or ColDP headers
-(CSV, TSV, PSV), and plain-text name lists. The format is inferred from the
-file extension and internal structure; the output path prefix is provided by the user:
+(CSV, TSV, PSV), and plain-text scientific name lists:
 
 #raw(
   block: true,
@@ -540,8 +543,8 @@ To conserve disk space, there is also an optional flag to compress the SFGA outp
 
 ==== Exporting from SFGA
 
-`sf to` exports an SFGA archive to any of the supported output formats
-(@sf-figure panel *A*):
+The `sf to` subcommand exports an SFGA archive to any of the supported output formats
+(@sf-figure A):
 
 #raw(
   block: true,
@@ -552,7 +555,7 @@ sf to xsv   dataset.sqlite output    # SFGA → CSV
 sf to text  dataset.sqlite names     # SFGA → plain text",
 )
 
-Export automatically converts incoming older SFGA formats to the current version to make it compatible with up-to-date `sflib` code.
+Export automatically converts incoming older SFGA formats to the current version to make it compatible with the latest `sflib` code.
 
 ==== Comparing datasets
 
@@ -569,8 +572,8 @@ Names are normalized to canonical forms to achieve accurate comparison of differ
 
 ==== Migrating schema versions
 
-`sf update` migrates an SFGA file produced by an older schema version to the current schema, preserving all data.
-An additional flag converts an flat classification — a list of taxa without explicit parent identifiers — into a proper parent/child hierarchy with generated identifiers (@sf-figure panel *C*):
+The `sf update` subcommand migrates an SFGA file produced by an older schema version to the current schema, preserving all data.
+An additional flag converts a flat classification — a list of taxa without explicit parent identifiers — into a parent/child hierarchy with generated identifiers (@sf-figure C):
 
 #raw(
   block: true,
@@ -578,6 +581,8 @@ An additional flag converts an flat classification — a list of taxa without ex
   "sf update old.sqlite output/updated
 sf update flat.sqlite output/tree --add-parents",
 )
+
+==== Installation
 
 `sf` can be installed via Homebrew (`brew install sf`), by downloading a pre-built binary from the GitHub releases page, or with `go install github.com/sfborg/sf@latest`.
 
@@ -587,7 +592,7 @@ Converting Catalogue of Life XR edition with 8.5 million names and 5.2 million t
 
 === Harvester
 
-Not every biodiversity dataset is published in a standards-based format; many sources distribute data as bespoke database dumps, proprietary spreadsheets, or website content that `sf` cannot handle generically.
+Not every biodiversity dataset is published in a standards-based format; many sources distribute data as bespoke database dumps, proprietary spreadsheets, or website content that `sf` cannot generically handle.
 `Harvester` fills that gap with hand-written adapters for these sources.
 
 #figure(
@@ -598,7 +603,7 @@ Not every biodiversity dataset is published in a standards-based format; many so
 ==== Supported sources
 
 Each source is implemented as a Go package under `internal/sources/` and registered with a short label.
-The are 23 sources currently included, for example:
+The are 24 sources currently included, for example:
 
 #figure(
   placement: none, caption: [Data sources supported by `harvester`.], table(
@@ -622,6 +627,7 @@ The are 23 sources currently included, for example:
 Every adapter implements the `data.Convertor` interface and is registered via a `data.DataSet` descriptor that carries a short label, a human-readable name, usage notes, a download URL, and a `ManualSteps` flag for sources whose conversion cannot be fully automated (the `Notes` field must then document the manual steps).
 New sources are added by implementing the interface and registering the descriptor; no changes to the core pipeline are required.
 All datasets from ChecklistBank can be imported by their adapter, while some of them have their own adapters for convenience.
+(TODO: Check that the clb jobs fix is in the release and if not add it)
 
 ==== CLI usage
 
@@ -632,7 +638,7 @@ The `harvester get` subcommand fetches and converts a source by label or list po
   block: true,
   lang: "sh",
   "harvester list                      # show registered sources
-harvester get itis                   # fetch and convert ITIS
+harvester get itis                  # fetch and convert ITIS
 harvester get itis output/itis -z   # compress output as zip
 harvester get ioc  -f local.zip     # use a pre-downloaded file",
 )
@@ -643,7 +649,7 @@ Converting SQLite archive of Integrated Taxonomic Information System with 1 mill
 
 === Hive
 
-`hive` is an early prototype of a taxonomic editor that directly uses the SFGA file as a database, enabling SFGA files to be viewed or edited.
+`hive` is an early prototype of a taxonomic editor that directly uses SFGA as a database, enabling SFGA files to be viewed or edited.
 It provides 3 interfaces: commandline, terminal user interface (TUI), and web user interface
 (WUI).
 
@@ -655,17 +661,31 @@ hive edit dataset.sqlite   # edit an SFGA file in the TUI
 hive serve dataset.sqlite  # launches the web editor",
 )
 
-Edits made by the user are attributed to them with their ORCiD in the record's `col__modified_by` field.
-The ORCID iD is supplied by the `HIVE_ORCID` environment variable, the `--orcid` option, or the config file.
+Edits made by the user are attributed to them with their ORCID iD in the record's `col__modified_by` field.
+The ORCID iD is supplied by the `HIVE_ORCID` environment variable, through the `--orcid` option, or the config file.
 The config file can be managed with:
 
 #raw(
   block: true,
   lang: "sh",
-  "hive config set orcid 0000-0002-1825-0097   # sets the ORCID iD
+  "hive config set orcid 0000-0002-1825-0097    # sets the ORCID iD
 hive config get orcid                        # get the ORCID iD
 hive config path                             # show where the config file is",
 )
+
+==== User interface
+
+Presently, the `hive` TUI and WUI provide 4 main screens: metadata, taxa, references and issues.
+Metadata for the database, including people and organizations, can be viewed or edited in the metadata screen and saves into the SFGA metadata table.
+The taxa screen provides a browseable tree of the taxonomic classification in which taxa can be viewed or edited.
+The tree also enables easily adding new children or sister taxa.
+From a taxon page, name relations and synonyms can be added, moved, or removed.
+`hive` provides a simple interface for entering scientific names, which are parsed by GNparser @gnparser into atomized fields.
+References can be cited by searching the SFGA reference table.
+If the reference is not already in the database, then references can be quickly added by using BHLnames @Mozzherin_Ower_2020 @Ower_Mozzherin_2021 to find the page of the original description in Biodiversity Heritage Library @gwinn2009biodiversity, by DOI lookup from OpenAlex @priem2022openalex, or by pasting in BibTeX @patashnik1988bibtexing which is parsed locally into the proper reference fields.
+The issues screen shows output from `gsvalidator` with the ability to filter by table, severity, or issue type.
+Links are provided to records with issues to easily navigate to them to fix the issue.
+Typing `r` in the TUI or clicking the recompute button in the WUI re-runs `gsvalidator` on the full database.
 
 ==== Data validation
 
@@ -681,7 +701,7 @@ It can be run in the TUI, WUI, or by using the commandline:
 Data validations are also run when a record is saved to provide immediate feedback on data issues.
 When an SFGA archive is opened for editing by `hive`, it adds a `__gsvalidator_results` table to store the validation results.
 The `__` prefix indicates that it is a supplemental table added to the SFGA schema.
-The `v0.0.1` release includes the clb_sfga and hive_sfga rulesets.
+The #ver-hive release includes the clb_sfga and hive_sfga rulesets.
 Full rulesets can be disabled, individual rules can be muted, and the severity of rules can be changed:
 
 #raw(
@@ -697,25 +717,10 @@ hive rule reset dataset.sqlite clb_doi_invalid           # restore rule defaults
 In future releases we plan on providing more rules and rulesets for BDQ, ChecklistBank, Hive, and TaxonWorks.
 We plan on also adding a rules editor to `hive` so that users will have the ability to define their own data validation rules and rulesets specific to their research needs.
 
-==== User interface
-
-Presently, the `hive` TUI and WUI provide 4 main screens: metadata, taxa, references and issues.
-Metadata for the database including people and organizations can be viewed or edited in the metadata screen and saves into the SFGA metadata table.
-The taxa screen provides a browseable tree of the taxonomic classification in which taxa can be viewed or edited.
-The tree also enables easily adding new children or sister taxa.
-From a taxon page, name relations and synonyms can be added, moved, or removed.
-`hive` provides a simple interface for entering scientific names, which are parsed by GNparser @gnparser into atomized fields.
-References can be cited by searching the SFGA reference table.
-If the reference is not already in the database, then references can be quickly added by using BHLnames @Mozzherin_Ower_2020 @Ower_Mozzherin_2021 to find the page of the original description in Biodiversity Heritage Library @gwinn2009biodiversity, by DOI lookup from OpenAlex @priem2022openalex, or by pasting in BibTeX @patashnik1988bibtexing which is parsed locally into the proper reference fields.
-The issues screen shows output from `gsvalidator` with the ability to filter by table, severity, or issue type.
-Links are provided to records with issues to easily navigate to them to fix the issue.
-Typing `r` in the TUI or clicking the recompute button in the WUI re-runs `gsvalidator` on the full database.
-
-
 === gndb
 
 GNverifier @mozzherin2024gnverifier is a high-throughput name-verification service that resolves scientific names using hundreds of authoritative biodiversity data sources.
-GNverifier can also be run locally, offering the advantage of using a custom set of datasets for verification.
+GNverifier can also be run locally, offering the advantage of using a custom set of datasets for scientific name verification.
 Running an instance requires loading those sources into a PostgreSQL database; `gndb` automates that loading step, taking SFGA archives as its sole input.
 
 #figure(
@@ -741,8 +746,7 @@ gndb optimize  # build indexes for fast verification",
 Sources are declared in `~/.config/gndb/sources.yaml`.
 Each entry specifies a numeric ID, a parent directory or URL where the SFGA file lives, and optional metadata overrides.
 Source IDs below 1000 are reserved for official GN data sources; IDs 1000 and above are for custom local sources.
-`gndb populate` reads the YAML, downloads or opens each SFGA file, and imports data in five ordered phases: dataset metadata, name strings and canonical forms, vernacular names, taxonomic hierarchy, and finally name-string indices.
-All five phases use batched inserts for performance (@gndb-figure).
+The `gndb populate` subcommand reads the YAML, downloads or opens each SFGA file, and imports data in five ordered phases: dataset metadata, name strings and canonical forms, vernacular names, taxonomic hierarchy, and finally name-string indices:
 
 #raw(
   block: true,
@@ -750,6 +754,8 @@ All five phases use batched inserts for performance (@gndb-figure).
   "gndb populate                    # load all sources in sources.yaml
 gndb populate --source-ids 1,11  # load specific sources only",
 )
+
+All five phases use batched inserts for performance (@gndb-figure).
 
 ==== Fit within the broader pipeline
 
@@ -772,12 +778,12 @@ A new Darwin Core term or ColDP field is invisible to existing consumers — the
 A new column in the SFGA schema, by contrast, is a structural change: SQL queries that reference specific columns or rely on schema introspection may fail against a newer file.
 
 We solve this problem by introducing a transparent for the user automatic schema migration on SFGA import event.
-This functionality is part of the Fetch() function of SFLIB library.
+This functionality is part of the Fetch() function of SFlib library.
 This migration mechanism is introduced in SFGA v 0.5.1; it supports all subsequent versions.
 
 Before v1.0.0 this tension is managed by semantic versioning with explicit breaking-change declarations; every SFGA file carries a `version` table that records the schema version it was produced with, and `sf update` migrates any older file to the current schema automatically.
 After v1.0.0 the schema commits to additive-only evolution: new columns and tables may be added, but nothing will be renamed or removed.
-Under that regime `sf update` provides the same automated forward migration, giving users long-term backward compatibility through a single command.
+Under that regime, `sf update` provides the same automated forward migration, giving users long-term backward compatibility through a single command.
 Notably, neither DwCA nor ColDP provide any equivalent migration mechanism; consumers of those formats are expected to handle schema drift silently or fail.
 
 Taken together, the SFBorg ecosystem demonstrates that representing a biodiversity exchange standard as a SQLite schema is not merely theoretically attractive but practically viable.
@@ -804,12 +810,6 @@ Key dependencies across the ecosystem:
 
 - *sflib* — internal shared library (all tools)
 - *gsvalidator* — data validation library presently used only by `hive`
-- TODO: List other major external Go packages used (e.g. for SQLite driver, name parsing,
-  CLI framework), with links and brief roles
-
-TODO: Tool-specific dependencies (e.g. gndb → PostgreSQL driver) should be noted per tool.
-It is worth noting that all the applications described above are standalone binaries compiled for CPUs and operating systems that cover the vast majority of users.
-These files do not require any additional libraries to run.
 
 == Availability and Maintenance
 
@@ -817,20 +817,14 @@ TODO: State the current development status of each component (stable / beta / ac
 Describe the maintenance commitment and how the community can contribute
 (pull requests, issue tracker, contribution guidelines).
 
-
 = Acknowledgements
 
-TODO: Acknowledge funding sources (grant numbers), the Species File Group, any data providers whose datasets were used for testing, and contributors who do not qualify as authors.
-
+This work was funded by the Species File Group endowment. Claude Code AI was used to help with developing figures, writing and editing the manuscript to improve readability. The ideas were conceived by the authors and text fully reviewed. AI was also used as a coding agent to assist in the development of these tools.
 
 = Author Contributions
 
-TODO: List each author's CRediT roles:
-
-- *Author One:* Conceptualization, Software (sflib, SF, gndb), Writing – original draft
-- *Author Two:* Methodology, Validation, Writing – review & editing
-
-_(CRediT taxonomy: Conceptualization, Data curation, Formal analysis, Funding acquisition, Investigation, Methodology, Project administration, Resources, Software, Supervision, Validation, Visualization, Writing – original draft, Writing – review & editing)_
+- *Mozzherin:* Conceptualization, Data curation, Investigation, Software (sflib, SF, gndb), Writing – original draft
+- *Ower:* Conceptualization, Data curation, Investigation, Software (gsvalidator, Hive), Writing – review & editing
 
 #bibliography("./sfborg.bib", style: "ieee.csl")
 
