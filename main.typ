@@ -13,7 +13,7 @@
 #let ver-hive = "v0.0.1"
 #let ver-gsvalidator = "v0.0.1"
 #let ver-gndb = "v0.1.4"
-#let ver-migration = "v0.5.1"
+#let ver-migration = "v0.3.25"
 #let ver-modernc_sqlite = "v1.50.1"
 #let gap = text(fill: red, font: "DejaVu Sans Mono", fallback: false)[✗]
 
@@ -25,20 +25,22 @@
   ),
   affiliations: ("AFF1": "University of Illinois at Urbana-Champaign, Champaign, USA"),
 
-  abstract: [ *Background:* Sharing biodiversity datasets among organizations and infrastructures depends on common exchange formats, e.g., Darwin Core Archive
+  abstract: [ *Background:* Sharing biodiversity datasets among organizations and people depends on common exchange formats, e.g., Darwin Core Archive
+  // infrastructures is an overloaded term, what do you think 'among organizations and people'?
   (DwCA), Darwin Core Data Package (DwC-DP), or the Catalogue of Life Data Package (ColDP).
   These formats usually bundle multiple CSV, JSON, or XML files into a single compressed archive.
   While widely adopted, this approach has a fundamental limitation: the data is not easily usable without first being imported into an application, and with no data integrity enforcement, import errors are silent.
   The resulting data corruption creates significant problems for every downstream recipient, requiring each to handle data validation and error correction.
   Each infrastructure also independently implements its own data validation rules, often interpreting the standards differently so that a dataset imported successfully into one infrastructure is not guaranteed to import into others without substantial manual editing.
-  There is also no standard mechanism to detect what has changed between two successive releases of the same dataset.
+  There is also no standard mechanism to detect what has changed between two successive releases of the same dataset or between two unrelated datasets.
 
     *New information:* We introduce SFBorg, a SQLite-based ecosystem for biodiversity dataset development and exchange centered on the Species File Group Archive (SFGA) schema.
-  An SFGA is a self-contained SQLite database in a single file, allowing recipients to query and modify data immediately using standard SQL tools — no import step required.
-  Applications can also directly use SFGA as a database backend.
-  The ecosystem currently includes: `sf`, a universal converter between DwCA, ColDP, and other formats, which also computes data diffs between two SFGA archives to identify added, modified, or removed scientific names; `harvester`, for ingesting non-standard or legacy data sources; `hive`, an SFGA viewer and editor; and `gndb`, which loads SFGA archives directly into the GNverifier PostgreSQL database.
-  Shared functionality is centralized in the `sflib` library, reducing duplication and lowering the cost of adding new tools.
-  The `gsvalidator` library uses shareable validation rulesets based on the standards to test and flag issues with the data, making data interchange among infrastructures easier.
+  An SFGA is a self-contained SQLite database distributed as a single file, allowing recipients to query and modify data immediately using standard SQL tools — no import step required.
+  This allows to develop applications that directly use SFGA as a database backend.
+  The ecosystem of such applications currently includes: `sf`, a universal converter between DwCA, ColDP, and other formats, which also computes data diffs between two SFGA archives to identify added, modified, or removed scientific names; `harvester`, for ingesting non-standard or legacy data sources; `hive`, an SFGA viewer and editor; and `gndb`, which loads SFGA archives directly into the database of a scientific name reconciliation app called GNverifier.
+  Functionality shared between SFBorg projects is centralized in the `sflib` library, reducing duplication and lowering the cost of adding new tools.
+  For the validation of data integrity and accuracy we developed a `gsvalidator` library.
+  It detects and flags errors in the SFGA files.
   SFBorg is already in production use within Species File Group.
   All code is open source and available on GitHub under the MIT license.
   #v(1em) ],
@@ -75,7 +77,7 @@ Importing a dataset involves several parsing steps, any of which may fail or pro
 Such errors must then be resolved by the recipient, and the imported data may not truly represent the original.
 Furthermore, when a dataset is released multiple times there is no standard mechanism to identify what has changed between successive versions.
 
-In this paper we propose a different approach: representing an exchange standard as a SQLite database.
+In this paper we introduce a different approach: representing an exchange standard as a SQLite database.
 SQLite is an exception to the general rule that database files make poor archival targets.
 The SQLite binary format and its SQL representation have been stable for more than twenty years with backward-compatibility promised until at least the year 2050.
 The format is so well regarded that the United States Library of Congress designates SQLite as an archival standard @SQLite3LOC, alongside XML and JSON.
@@ -104,10 +106,12 @@ The ecosystem around SFGA currently consists of four applications: 1) `sf` is a 
 It also computes diffs between two SFGA versions of data, identifying added, modified, and removed scientific names.
 2) `harvester` handles sources that cannot be processed generically by `sf` — non-standard or legacy datasets that require bespoke parsing and normalization logic.
 3) `hive` is a taxonomic viewer and editor that uses SFGA as a backend database.
-4) `gndb` loads an SFGA archive directly into the PostgreSQL database schema used by GNverifier, completing the pipeline at the downstream end. It can be used to run a custom version of GNverifier with the ability to load any desired sources for scientific name verification workflows.
+4) `gndb` loads an SFGA archive directly into the PostgreSQL database schema used by GNverifier a scientific name reconciliation tool, completing the pipeline at the downstream end.
+It can be used to run a custom version of GNverifier with the ability to load any desired sources for scientific name reconciliation and resolution workflows.
 All four tools are built on `sflib`, a shared Go library that encapsulates core SFGA functionality and prevents duplication of conversion, diff, modification, and normalization logic across the ecosystem.
 A new `gsvalidator` library flags data deviations from the standards using shareable data validation rulesets.
 @flow-figure shows a hypothetical workflow using the SFBorg ecosystem.
+// may be we can say it stronger than hypothetical? I think it sounds like we do not use the system already.
 
 #figure(
   placement: none, caption: [A hypothetical SFBorg workflow using `sf` or `harvester` to create an SFGA file, edit it with `hive`, validate the data with `gsvalidator`, diff the scientific names with `sf`, and then export to any supported format with `sf` or load the data into `GNverifier` with `gndb`.], flow-figure,
@@ -155,7 +159,7 @@ A normalized, SQL-queryable schema for biodiversity data could support a univers
     [*hive version*], [#ver-hive],
     [*gndb version*], [#ver-gndb],
     [*sflib version*], [#ver-sflib],
-  ),
+  )
 
 = Repository
 
@@ -288,9 +292,11 @@ Other vocabulary tables cover nomenclatural codes, ranks (150+ entries from doma
 While the SFGA schema can directly enforce data types and referential integrity of foreign keys, the referential integrity checks must be enabled on the SQLite connection and it is also still possible to deviate from the standards by putting invalid text into an SFGA text column.
 We developed a new generic SQLite schema validator library, `gsvalidator`, that makes it possible to encode data validation rules in JSON and bundle them into rulesets.
 Decoupling data validations from biodiversity informatics software could enable the same data validation rulesets to be shared among infrastructures and built directly into editing tools, both of which would facilitate easier data exchange.
+// I wonder if we can there is a less ambigous word than infrastructure.
 Standards bodies could potentially directly distribute data validation rulesets which could help eliminate the data exchange barriers caused by each infrastructure interpreting the data standards differently enough to break importer compatibility.
 Without shared data validation rulesets, users spend substantial amounts of time manually editing data to make it importable into a different infrastructure.
 An advantage offered by `gsvalidator` is that researchers can also optionally write their own custom rulesets if they need data validations specific to their research domain and rulesets are easily sharable with collaborators.
+// Do we need to state here that gsvalidator is not coupled with SFGA?
 
 ==== Ruleset structure
 Rulesets contain a name, version, description, and list of rules (@ruleset-example).
@@ -590,6 +596,7 @@ Converting Catalogue of Life XR edition with 8.5 million names and 5.2 million t
 === Harvester
 
 Not every biodiversity dataset is published in a standards-based format; many sources distribute data as bespoke database dumps, proprietary spreadsheets, or website content that `sf` cannot generically handle.
+// Is proprietary the right word here?
 `Harvester` fills that gap with hand-written adapters for these sources.
 
 #figure(
